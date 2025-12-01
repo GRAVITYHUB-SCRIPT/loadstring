@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Loadstring Generator</title>
+    <!-- Load Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons for the UI -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Set the 'Inter' font and ensure full height for the layout */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117; /* Darker background matching GitHub */
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-start justify-center p-4 sm:p-8">
+
+    <div id="app-container" class="w-full max-w-lg bg-gray-800 p-6 sm:p-8 rounded-xl shadow-2xl border border-blue-700/50">
+        
+        <!-- Header -->
+        <h1 class="text-3xl font-extrabold text-blue-400 mb-2 flex items-center">
+            <!-- Icon placeholder for Zap -->
+            <span class="mr-2" data-lucide="zap" style="width: 24px; height: 24px;"></span>
+            Loadstring Generator
+        </h1>
+        <p class="text-gray-400 mb-6 text-sm">
+            Generates the single, executable Lua command from a raw script URL.
+        </p>
+
+        <!-- Input Area -->
+        <div class="mb-6">
+            <label for="script-url" class="block text-sm font-medium text-gray-300 mb-2 flex items-center">
+                <!-- Icon placeholder for Link -->
+                <span class="mr-1" data-lucide="link" style="width: 16px; height: 16px;"></span>
+                Script URL (Raw Content)
+            </label>
+            <input
+                id="script-url"
+                type="url"
+                value=""
+                placeholder="Paste your script URL here"
+                class="w-full p-3 bg-gray-700 border border-gray-600 rounded-lg text-white placeholder-gray-500 focus:ring-blue-500 focus:border-blue-500 transition duration-150"
+            />
+        </div>
+        
+        <!-- Submit Button -->
+        <button
+            id="generate-btn"
+            class="w-full flex justify-center items-center px-4 py-3 bg-blue-600 text-white font-bold rounded-xl shadow-lg hover:bg-blue-700 transition duration-200 ease-in-out transform active:scale-98"
+        >
+            <!-- Icon placeholder for Zap -->
+            <span class="mr-2" data-lucide="zap" style="width: 20px; height: 20px;"></span>
+            Generate Loadstring
+        </button>
+
+        <!-- Results/Error Area (Will be populated by JavaScript) -->
+        <div id="message-area"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const inputUrl = document.getElementById('script-url');
+            const generateBtn = document.getElementById('generate-btn');
+            const messageArea = document.getElementById('message-area');
+
+            // Initialize Lucide icons (must be called after DOM content is loaded)
+            lucide.createIcons();
+
+            let resultText = '';
+            let isCopied = false;
+
+            // --- UI Rendering Functions ---
+
+            const renderError = (message) => {
+                messageArea.innerHTML = `
+                    <div class="mt-6 p-4 bg-red-900/50 border border-red-500 text-red-300 rounded-lg">
+                        <p class="font-semibold">Error:</p>
+                        <pre class="whitespace-pre-wrap text-sm mt-1">${message}</pre>
+                    </div>
+                `;
+            };
+
+            const renderResult = (result) => {
+                const copyIcon = isCopied 
+                    ? '<span data-lucide="check-circle" class="w-4 h-4 mr-1"></span> Copied!'
+                    : '<span data-lucide="copy" class="w-4 h-4 mr-1"></span> Copy';
+                const copyClasses = isCopied 
+                    ? 'bg-green-500 text-white' 
+                    : 'bg-gray-600 text-gray-300 hover:bg-gray-500';
+
+                messageArea.innerHTML = `
+                    <div class="mt-6 p-4 bg-gray-700/50 border border-green-500 rounded-xl shadow-inner">
+                        
+                        <div class="flex justify-between items-center mb-2">
+                            <h2 class="text-xl font-bold text-green-400">Generated Command</h2>
+                            <button
+                                id="copy-btn"
+                                class="flex items-center px-3 py-1 text-sm font-medium rounded-lg transition duration-150 ${copyClasses}"
+                            >
+                                ${copyIcon}
+                            </button>
+                        </div>
+                        
+                        <pre 
+                            id="loadstring-result-text"
+                            class="whitespace-pre-wrap text-sm text-gray-200 font-mono p-4 border border-gray-600 rounded-lg bg-gray-900 overflow-auto select-all"
+                        >${result}</pre>
+
+                        <p class="mt-4 text-xs text-gray-500">
+                            This command uses \`loadstring\` to fetch and execute the content from the provided URL.
+                        </p>
+                    </div>
+                `;
+                
+                // Re-initialize Lucide icons for the newly rendered elements
+                lucide.createIcons();
+                
+                // Attach copy handler to the new button
+                document.getElementById('copy-btn').addEventListener('click', handleCopy);
+            };
+
+            // --- Event Handlers ---
+
+            const handleGenerate = () => {
+                isCopied = false;
+                const url = inputUrl.value.trim();
+                
+                if (!url) {
+                    renderError("Please enter a URL to generate the loadstring.");
+                    resultText = '';
+                    return;
+                }
+
+                // Generate the loadstring command
+                resultText = `loadstring(game:HttpGet("${url}"))()`;
+                renderResult(resultText);
+            };
+
+            const handleCopy = () => {
+                if (!resultText) {
+                    renderError("No loadstring command to copy.");
+                    return;
+                }
+
+                // Use a temporary textarea for robust copying with execCommand
+                const tempTextarea = document.createElement('textarea');
+                tempTextarea.value = resultText;
+                document.body.appendChild(tempTextarea);
+                tempTextarea.select();
+
+                try {
+                    const successful = document.execCommand('copy');
+                    if (successful) {
+                        isCopied = true;
+                        renderResult(resultText); // Re-render to show "Copied!" message
+                        // Reset copy feedback after a short delay
+                        setTimeout(() => { 
+                            isCopied = false;
+                            // Only re-render if the result is still visible
+                            if (resultText) renderResult(resultText); 
+                        }, 2000); 
+                    } else {
+                        renderError('Copy command failed.');
+                    }
+                } catch (err) {
+                    console.error("Copy error:", err);
+                    renderError(`Could not copy text automatically. Please copy it manually.`);
+                } finally {
+                    document.body.removeChild(tempTextarea);
+                }
+            };
+
+            // Attach event listener to the main generate button
+            generateBtn.addEventListener('click', handleGenerate);
+
+            // Removed initial generation call: handleGenerate();
+        });
+    </script>
+</body>
+</html>
